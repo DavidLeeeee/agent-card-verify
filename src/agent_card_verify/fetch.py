@@ -1,0 +1,81 @@
+"""Network: read a server's TLS certificate, and fetch an A2A Agent Card. Standard library only."""
+
+from __future__ import annotations
+
+import json
+import socket
+import ssl
+import urllib.parse
+import urllib.request
+from typing import Any
+
+from agent_card_verify.pins import IdentityError
+
+CARD_PATH = "/.well-known/agent-card.json"
+MAX_CARD_BYTES = 256 * 1024
+_LOCAL = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def tls_context(*, verify_chain: bool = True, cafile: str | None = None) -> ssl.SSLContext:
+    """The normal certificate checks, or none at all (``verify_chain=False``: the pin is the only check)."""
+    context = ssl.create_default_context(cafile=cafile)
+    if not verify_chain:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+def _endpoint(url: str) -> tuple[str, int]:
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port
+    except ValueError as exc:
+        raise IdentityError(f"bad URL: {url!r}") from exc
+    if parts.scheme not in ("https", "wss") or not parts.hostname:
+        raise IdentityError(f"TLS pins need an https:// or wss:// URL, got {url!r}")
+    return parts.hostname, port or 443
+
+
+def fetch_certificate(
+    url: str, *, timeout: float = 10.0, verify_chain: bool = True, cafile: str | None = None
+) -> bytes:
+    """The DER certificate the server at ``url`` presents."""
+    host, port = _endpoint(url)
+    context = tls_context(verify_chain=verify_chain, cafile=cafile)
+    with (
+        socket.create_connection((host, port), timeout=timeout) as raw,
+        context.wrap_socket(raw, server_hostname=host) as tls,
+    ):
+        der = tls.getpeercert(binary_form=True)
+    if not der:
+        raise IdentityError("the server sent no certificate")
+    return der
+
+
+def card_url_for(url: str) -> str:
+    """Where an agent publishes its card: ``<origin>/.well-known/agent-card.json``."""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, CARD_PATH, "", ""))
+
+
+def fetch_card(
+    url: str, *, timeout: float = 10.0, verify_chain: bool = True, cafile: str | None = None
+) -> dict[str, Any]:
+    """Download and parse an Agent Card (``https://``, or ``http://localhost`` for development)."""
+    parts = urllib.parse.urlsplit(url)
+    if not (parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOCAL)):
+        raise IdentityError(f"Agent Cards are fetched over https://, got {url!r}")
+    headers = {"Accept": "application/json", "User-Agent": "agent-card-verify"}
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310 - scheme checked above
+    context = tls_context(verify_chain=verify_chain, cafile=cafile)
+    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:  # noqa: S310 - scheme checked
+        body: bytes = response.read(MAX_CARD_BYTES + 1)
+    if len(body) > MAX_CARD_BYTES:
+        raise IdentityError("Agent Card is larger than 256 KiB")
+    try:
+        card = json.loads(body)
+    except ValueError as exc:
+        raise IdentityError("Agent Card is not JSON") from exc
+    if not isinstance(card, dict):
+        raise IdentityError("Agent Card is not a JSON object")
+    return card

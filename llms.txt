@@ -1,0 +1,14 @@
+# agent-card-verify
+
+> Zero-dependency Python package that pins the identity of MCP servers and A2A agents, like SSH known_hosts: TLS public-key pins (`sha256//<base64>`, curl --pinnedpubkey format) and Agent Card hashes in known_agents.json. Tools of a peer whose key or card changed, or that is unreachable, are hidden and denied. Works alone or as a tooljigi gate. Python 3.11+.
+
+Install: `pip install agent-card-verify`.
+
+- CLI: `agent-card-verify pin URL [--card]`, `add NAME URL --tools PATTERN... [--card | --card-only] [--no-chain] [--cafile]`, `check` (exit 1 on failure), `list`, `remove NAME`; `--file known_agents.json`.
+- Python: `IdentityGate("known_agents.json", max_age=3600, retry_after=60, on_unknown="allow", cafile=None)`; `.refresh()`, `.status(name)`, `.filter(tools)`, `.check(ctx)`.
+- Helpers: `tls_pin(der)`, `card_hash(card)`, `fetch_certificate(url)`, `fetch_card(url)`, `card_url_for(url)`, `KnownAgents`, `Peer`.
+- tooljigi: `gates=[IdentityGate]` with `[identity] known_agents = "known_agents.json"`. Reasons: `identity_failed:<peer>: tls_key_changed|agent_card_changed|tls_certificate_invalid|unreachable`, `unknown_provider`.
+
+## Docs
+
+- [README](https://github.com/DavidLeeeee/agent-card-verify/blob/main/README.md)
