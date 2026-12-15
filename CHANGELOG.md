@@ -6,9 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [1.0.0rc1] - 2026-12-15
-
-Release candidate for 1.0.0 (install with `pip install --pre`).
+## [1.0.0] - 2026-12-15
 
 ### Security
 
@@ -48,6 +46,6 @@ From 1.0.0 this package follows Semantic Versioning; see "Stability" in the READ
   or that cannot be reached, with cached results (`max_age`, `retry_after`).
 - Standalone `refresh()`, `status()`, `filter()`; a standard-library DER parser for the public key.
 
-[Unreleased]: https://github.com/DavidLeeeee/agent-card-verify/compare/v1.0.0rc1...HEAD
-[1.0.0rc1]: https://github.com/DavidLeeeee/agent-card-verify/compare/v0.1.0...v1.0.0rc1
+[Unreleased]: https://github.com/DavidLeeeee/agent-card-verify/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/DavidLeeeee/agent-card-verify/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/DavidLeeeee/agent-card-verify/releases/tag/v0.1.0
