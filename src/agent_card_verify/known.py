@@ -144,4 +144,7 @@ class KnownAgents:
             "generated_by": f"agent-card-verify {__version__}",
             "peers": {name: peer.to_json() for name, peer in sorted(self.peers.items())},
         }
-        Path(path).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        target = Path(path)
+        temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+        temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(temporary, target)  # atomic: a crash never leaves a half-written pin file

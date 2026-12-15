@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 authors = [{ name = "David Lee" }]
 keywords = ["ai-agent", "llm", "mcp", "a2a", "agent-card", "certificate-pinning", "tls", "identity", "security", "tooljigi"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -43,6 +43,7 @@ dev = [
     "coverage>=7.6",
     "ruff>=0.8",
     "mypy>=1.13",
+    "hypothesis>=6.100",
 ]
 
 [tool.uv]

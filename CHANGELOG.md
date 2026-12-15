@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0rc1] - 2026-12-15
+
+Release candidate for 1.0.0 (install with `pip install --pre`).
+
+### Security
+
+- Agent Cards were fetched following redirects (to `http://` or internal hosts). Redirects are refused:
+  pin the final URL as `card_url`.
+
+### Added
+
+- `IdentityGate.start()` / `stop()` (and `background_refresh = true` in `[identity]`): peers are checked
+  in a background thread and tool calls only read the cache, so an async server never waits for the
+  network. A result older than twice `max_age` counts as failed (`stale`), a peer not checked yet as
+  `pending`.
+- `IdentityGate.reload()` reads `known_agents.json` again; peers added later no longer raise `KeyError`.
+
+### Fixed
+
+- Any error while checking a peer (for example `http.client.IncompleteRead`) is a cached failure; such
+  errors used to escape and the network was contacted on every call.
+- `known_agents.json` is written atomically.
+
+### Stability
+
+From 1.0.0 this package follows Semantic Versioning; see "Stability" in the README.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
@@ -17,5 +44,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   or that cannot be reached, with cached results (`max_age`, `retry_after`).
 - Standalone `refresh()`, `status()`, `filter()`; a standard-library DER parser for the public key.
 
-[Unreleased]: https://github.com/DavidLeeeee/agent-card-verify/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/DavidLeeeee/agent-card-verify/compare/v1.0.0rc1...HEAD
+[1.0.0rc1]: https://github.com/DavidLeeeee/agent-card-verify/compare/v0.1.0...v1.0.0rc1
 [0.1.0]: https://github.com/DavidLeeeee/agent-card-verify/releases/tag/v0.1.0

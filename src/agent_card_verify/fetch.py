@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import socket
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from typing import Any, NoReturn
 
 from agent_card_verify.pins import IdentityError
 
@@ -52,6 +53,13 @@ def fetch_certificate(
     return der
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A card is read from exactly the URL that was pinned: a redirect could leave https or the host."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> NoReturn:
+        raise IdentityError(f"Agent Card URL redirects ({code}) to {newurl!r}; pin the final URL as card_url")
+
+
 def card_url_for(url: str) -> str:
     """Where an agent publishes its card: ``<origin>/.well-known/agent-card.json``."""
     parts = urllib.parse.urlsplit(url)
@@ -61,14 +69,18 @@ def card_url_for(url: str) -> str:
 def fetch_card(
     url: str, *, timeout: float = 10.0, verify_chain: bool = True, cafile: str | None = None
 ) -> dict[str, Any]:
-    """Download and parse an Agent Card (``https://``, or ``http://localhost`` for development)."""
+    """Download and parse an Agent Card (``https://``, or ``http://localhost`` for development).
+
+    Redirects are refused: the card must come from the URL that was pinned.
+    """
     parts = urllib.parse.urlsplit(url)
     if not (parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOCAL)):
         raise IdentityError(f"Agent Cards are fetched over https://, got {url!r}")
     headers = {"Accept": "application/json", "User-Agent": "agent-card-verify"}
     request = urllib.request.Request(url, headers=headers)  # noqa: S310 - scheme checked above
     context = tls_context(verify_chain=verify_chain, cafile=cafile)
-    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:  # noqa: S310 - scheme checked
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), _NoRedirects())
+    with opener.open(request, timeout=timeout) as response:
         body: bytes = response.read(MAX_CARD_BYTES + 1)
     if len(body) > MAX_CARD_BYTES:
         raise IdentityError("Agent Card is larger than 256 KiB")

@@ -47,7 +47,7 @@ jobs:
       - name: Install lowest direct versions
         run: |
           uv venv
-          uv pip install --resolution lowest-direct -e . "pytest>=8"
+          uv pip install --resolution lowest-direct -e . "pytest>=8" "hypothesis>=6.100"
       - name: Test
         run: .venv/bin/python -m pytest -q
 
