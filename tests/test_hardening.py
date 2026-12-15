@@ -141,3 +141,80 @@ def test_failing_peers_are_retried_sooner() -> None:
 def test_certificate_parser_only_raises_identity_error(data: bytes) -> None:
     with contextlib.suppress(IdentityError):
         subject_public_key_info(data)
+
+
+# ------------------------------------------------------- re-review: wss peers, total deadline
+
+
+def test_a_wss_peer_pinned_by_card_hash_reads_its_card_over_https() -> None:
+    from agent_card_verify.fetch import card_url_for
+
+    assert card_url_for("wss://agent.example:8443/a2a?x=1") == "https://agent.example:8443/.well-known/agent-card.json"
+    assert card_url_for("ws://localhost:9/x") == "http://localhost:9/.well-known/agent-card.json"
+    seen: list[str] = []
+
+    def fetch_card_at(url: str, **kwargs: Any) -> dict[str, Any]:
+        seen.append(url)
+        return dict(CARD)
+
+    known = KnownAgents([Peer("live", "wss://agent.example/a2a", ("live_*",), card_hash=card_hash(CARD))])
+    g = IdentityGate(known, fetch_card=fetch_card_at, fetch_cert=lambda url, **kw: b"")
+    assert g.check(Ctx("live_ask")) is None
+    assert seen == ["https://agent.example/.well-known/agent-card.json"]
+
+
+@pytest.fixture
+def trickle() -> Any:
+    """A server that accepts and then sends one byte every 0.2 s, forever."""
+    import socket
+    import threading
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                conn, _ = listener.accept()
+            except OSError:
+                return
+
+            def drip(conn: socket.socket = conn) -> None:
+                with contextlib.suppress(OSError), conn:
+                    while not stop.wait(0.2):
+                        conn.sendall(b"H")
+
+            threading.Thread(target=drip, daemon=True).start()
+
+    threading.Thread(target=serve, daemon=True).start()
+    yield listener.getsockname()[1]
+    stop.set()
+    listener.close()
+
+
+def test_a_trickling_server_cannot_stretch_the_timeout(trickle: int) -> None:
+    from agent_card_verify.fetch import fetch_certificate
+
+    targets = ((fetch_card, f"http://localhost:{trickle}/card"), (fetch_certificate, f"https://127.0.0.1:{trickle}"))
+    for fetch, url in targets:
+        started = time.monotonic()
+        with pytest.raises(IdentityError, match=r"within 0\.6s"):
+            fetch(url, timeout=0.6)
+        assert time.monotonic() - started < 2
+
+
+def test_errors_inside_the_deadline_are_raised_as_they_are() -> None:
+    from agent_card_verify.fetch import _within
+
+    with pytest.raises(KeyError):
+        _within(1, lambda: {}["missing"])
+    assert _within(1, lambda: 5) == 5
+
+
+def test_http_errors_close_their_connection(plain_server: str) -> None:
+    import urllib.error
+
+    with pytest.raises(urllib.error.HTTPError):
+        fetch_card(f"{plain_server}/missing", timeout=5)

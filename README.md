@@ -69,7 +69,8 @@ Denials read like `identity_failed:github: tls_key_changed (sha256//…)`, `agen
 ## Limits
 
 - Checks hit the network. With `start()` (or `background_refresh = true`) a background thread re-checks every peer before its result expires and tool calls only read the cache: use it in servers, above all async ones. A result more than twice `max_age` old counts as failed (`stale`), a peer not checked yet as `pending`. Without it, an expired result is re-checked during the tool call that finds it.
-- Agent Cards are read from exactly the pinned URL: redirects are refused. Pin the final URL as `card_url`.
+- Agent Cards are read from exactly the pinned URL: redirects are refused. Pin the final URL as `card_url`. Without `card_url` the card is read from `<origin>/.well-known/agent-card.json` of the peer's URL; for a `wss://` peer that is the same host over `https://`.
+- `timeout` limits the whole exchange (connect, TLS handshake, download), not each read: a server that answers one byte at a time cannot hold a check (or a tool call waiting for it) longer than `timeout`.
 - `known_agents.json` is written atomically (a crash never leaves half a file).
 - The check uses its own connection. It detects a changed key or card; it does not pin the connection your MCP client makes, so it does not stop a man-in-the-middle on that connection.
 - Planned for a `[pki]` extra: certificate chain policies and Ed25519 / JWS signature checks on Agent Cards.
@@ -78,7 +79,7 @@ OWASP Top 10 for Agentic Applications: **ASI04** (agentic supply chain: swapped 
 
 ## Stability
 
-From 1.0.0 this package follows [Semantic Versioning](https://semver.org/). The public API is everything exported in `__all__`, plus the `[identity]` section, the `known_agents.json` format and the `agent-card-verify` CLI. Breaking changes come only in a new major version; something to be removed first warns (`DeprecationWarning`) for at least one minor release. Security fixes go to the latest minor release of the current major version (see [SECURITY.md](SECURITY.md)).
+From 1.0.0 this package follows [Semantic Versioning](https://semver.org/). The public API is everything exported in `__all__`, plus the `[identity]` section, the `known_agents.json` format and the `agent-card-verify` CLI. Breaking changes come only in a new major version; something to be removed first warns (`DeprecationWarning`) for at least one minor release. Security fixes go to the latest minor release, and for six months to the one before it (see [SECURITY.md](SECURITY.md)). Reason codes (the part of a reason before `:` or ` (`) are part of the API; the details after them are not.
 
 ## License
 

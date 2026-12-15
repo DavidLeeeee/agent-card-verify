@@ -14,6 +14,8 @@ Release candidate for 1.0.0 (install with `pip install --pre`).
 
 - Agent Cards were fetched following redirects (to `http://` or internal hosts). Redirects are refused:
   pin the final URL as `card_url`.
+- `timeout` applied to each read, so a server sending one byte at a time held a check (and every
+  tool call waiting for it) for minutes; it now limits the whole exchange.
 
 ### Added
 
@@ -28,10 +30,12 @@ Release candidate for 1.0.0 (install with `pip install --pre`).
 - Any error while checking a peer (for example `http.client.IncompleteRead`) is a cached failure; such
   errors used to escape and the network was contacted on every call.
 - `known_agents.json` is written atomically.
+- A `wss://` peer pinned only by its card hash (no `card_url`) could never verify: the card URL kept
+  the `wss` scheme. It is now read over `https://` from the same host.
 
 ### Stability
 
-From 1.0.0 this package follows Semantic Versioning; see "Stability" in the README.
+From 1.0.0 this package follows Semantic Versioning; see "Stability" in the README. SECURITY.md: the previous minor release also gets security fixes for six months; deprecation and Python support rules are written down. Reason codes are part of the API.
 
 ## [0.1.0] - 2026-12-14
 
